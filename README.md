@@ -18,11 +18,18 @@ https://www.youtube.com/watch?v=UHY0o6u15Q8
 
 Script uses chatlog.txt that it creates to script folder.
 Every time you load script, it clears the file and starts logging chat messages to it.
-(if you need too store some session you can take copy of the file)
+(if you need too store some session, press Save copy in its window)
 
 (file path is defined on top of file, if you want to change it)
 
 <h2>Controls</h2>
+
+A small window shows how many lines are in the log and has these buttons:
+- Pause / Resume: stops and restarts logging
+- Save copy: saves the log as it is now to chatlog_date_time.txt next to it
+- Clear: empties the log (asks first)
+
+Drag it by its bar, F1 shows/hides it, its cross stops logging.
 
 /ping can be used to check if script is alive
 /kys tells script to kill it self and clear hooks
