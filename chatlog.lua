@@ -28,13 +28,13 @@ CHATLOG = Chatlog
 
 -- window: the game's movable one, as in the other joopez scripts. Cross stops logging, F1 shows / hides
 local W, PAD, ROW_H, BUTTON_H, GAP = 260, 10, 24, 28, 6
-local TOP, TITLE_H, FOOT_H, BOTTOM = 15, 35, 15, 6 -- title and footer as in Replay Focus
+local TOP, TITLE_H, FOOT_GAP, FOOT_H, BOTTOM = 15, 35, 10, 15, 6 -- title and footer as in Replay Focus
 local FONT, TEXT = FONTS.LMEDIUM, 0.6
 local CONTENT_W = W - 4 - PAD * 2
--- title, status, count, buttons, message, then the footer
-local BUTTONS_Y = TOP + TITLE_H + ROW_H * 2 + GAP
-local MESSAGE_Y = BUTTONS_Y + BUTTON_H + GAP
-local FOOT_Y = MESSAGE_Y + ROW_H
+-- title, status, count, message, buttons, then the footer
+local MESSAGE_Y = TOP + TITLE_H + ROW_H * 2
+local BUTTONS_Y = MESSAGE_Y + ROW_H + GAP
+local FOOT_Y = BUTTONS_Y + BUTTON_H + FOOT_GAP
 local H = 2 * 2 + 35 + FOOT_Y + FOOT_H * 2 + BOTTOM -- + frame and bar (spawnMoveableWindow)
 local window, area = TBMenu:spawnMoveableWindow({ x = WIN_W - W - 10, y = 100, w = W, h = H })
 -- interactive: clicks between the buttons don't reach the fight behind
@@ -64,7 +64,7 @@ local count = addLine(TOP + TITLE_H + ROW_H)
 local messageLine = addLine(MESSAGE_Y)
 for i, text in ipairs({ "F1 shows/hides window", "script by joopez" }) do
     local line = body:addChild({ pos = { PAD, FOOT_Y + (i - 1) * FOOT_H }, size = { CONTENT_W, FOOT_H } })
-    line:addAdaptedText(true, text, nil, nil, FONTS.SMALL, CENTER, 0.6)
+    line:addAdaptedText(true, text, nil, nil, FONTS.SMALL, CENTER, 0.8)
 end
 
 local dir, base = filePath:match("^(.-)([^/]+)%.txt$")
