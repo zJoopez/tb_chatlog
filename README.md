@@ -31,9 +31,6 @@ A small window shows how many lines are in the log and has these buttons:
 
 Drag it by its bar, F1 shows/hides it, its cross stops logging.
 
-/ping can be used to check if script is alive
-/kys tells script to kill it self and clear hooks
-
 
 <h2>Installation</h2>
 

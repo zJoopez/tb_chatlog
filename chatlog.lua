@@ -118,7 +118,7 @@ addButton(3, function()
         clearLog, nil, nil, nil, TB_MENU_HUB_GLOBALID)
 end):addAdaptedText(false, "Clear", nil, nil, FONT, CENTERMID, TEXT)
 
--- the cross, /kys and a new /ls all end here
+-- the cross and a new /ls end here
 window.killAction = function()
     remove_hooks(hookname)
     if Chatlog.confirm and not Chatlog.confirm.destroyed then Chatlog.confirm:kill() end
@@ -126,11 +126,9 @@ window.killAction = function()
     if not Chatlog.silent then custom_echo("chat logging stopped", COLORS.VIOLET) end
 end
 
-local function kys() window:kill() end
-
 function Chatlog.quit()
     Chatlog.silent = true
-    kys()
+    window:kill()
 end
 
 add_hook("console", hookname, function(event)
@@ -143,14 +141,6 @@ add_hook("console", hookname, function(event)
     refresh()
 end)
 
-add_hook("command", hookname, function(event)
-    if event == "kys" then
-        kys()
-    elseif event == "ping" then
-        custom_echo("pong", COLORS.VIOLET)
-    end
-end)
-
 add_hook("key_up", hookname, function(key)
     if key ~= 282 then return end -- F1, not swallowed: other scripts' windows toggle too
     if window.displayed then window:hide(true) else window:show(true) end
@@ -158,5 +148,3 @@ end)
 
 refresh()
 custom_echo("chat logging started", COLORS.VIOLET)
-custom_echo("/kys to kill script", COLORS.VIOLET)
-custom_echo("/ping to check if alive", COLORS.VIOLET)
