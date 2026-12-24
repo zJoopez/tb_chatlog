@@ -106,6 +106,34 @@ local function clearLog()
     setMessage("Log cleared")
 end
 
+---The game's confirm popup. Enter and Esc answer it too
+local function askFirst(question, onYes)
+    local overlay = TBMenu:showConfirmationWindow(question, onYes, nil, nil, nil, TB_MENU_HUB_GLOBALID)
+    -- the game opens chat on any Enter a focused text field doesn't take, so a hidden one takes it
+    local field = overlay:addChild({ size = { 1, 1 }, textfield = true, textfieldsingleline = true })
+    field:addCustomDisplay(function() field.keyboard = true end) -- any click takes the focus off it
+    field:addEnterAction(function()
+        overlay:kill()
+        onYes()
+    end)
+    field:addKeyboardHandlers(nil, function(key)
+        if key == 27 then overlay:kill() end
+    end)
+    local gameKillAction = overlay.killAction
+    overlay.killAction = function()
+        if gameKillAction then gameKillAction() end
+        -- toriui can keep a killed field, and the game's keys then stay blocked
+        for i = #UIKeyboardHandler, 1, -1 do
+            if UIKeyboardHandler[i] == field then table.remove(UIKeyboardHandler, i) end
+        end
+        if field.menuKeyboardId then field:disableMenuKeyboard() end
+    end
+    for _, element in ipairs(UIKeyboardHandler) do element.keyboard = element.permanentListener end
+    field.keyboard = true
+    field:enableMenuKeyboard()
+    return overlay
+end
+
 Chatlog.pauseButton = addButton(1, function()
     Chatlog.paused = not Chatlog.paused
     refresh()
@@ -114,8 +142,7 @@ addButton(2, saveCopy):addAdaptedText(false, "Save copy", nil, nil, FONT, CENTER
 addButton(3, function()
     if Chatlog.lines == 0 then return setMessage("The log is empty") end
     if Chatlog.confirm and not Chatlog.confirm.destroyed then return end
-    Chatlog.confirm = TBMenu:showConfirmationWindow("Clear the chat log?\nLines you haven't saved will be lost.",
-        clearLog, nil, nil, nil, TB_MENU_HUB_GLOBALID)
+    Chatlog.confirm = askFirst("Clear the chat log?\nLines you haven't saved will be lost.", clearLog)
 end):addAdaptedText(false, "Clear", nil, nil, FONT, CENTERMID, TEXT)
 
 -- the cross and a new /ls end here
