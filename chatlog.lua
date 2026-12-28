@@ -172,9 +172,9 @@ function Chatlog.quit()
     window:kill()
 end
 
----Without the color codes the chat hides: ^ or ~ and two digits, % and three
+---Without the color codes the chat hides (^ or ~ and two digits, % and three) and the line break some server lines end in
 local function plain(line)
-    return (line:gsub("([%^~%%])%d%d(%d?)", function(mark, third)
+    return (line:gsub("[\r\n]+$", ""):gsub("([%^~%%])%d%d(%d?)", function(mark, third)
         if mark ~= "%" then return third end
         if third ~= "" then return "" end
     end))
@@ -190,9 +190,13 @@ end
 -- console_post has the chat's own lines. console alone misses the ones the profanity filter rewrote (on by default)
 -- and gets replies that other scripts hide. An echo comes to console_post twice: cut to 299 characters, then whole
 local ECHO_CUT = 299
-local seen, echoed
+local seen, echoed, last
 add_hook("console", hookname, function(line) seen, echoed = line, nil end)
-add_hook("console_post", hookname, function(line, msgType)
+add_hook("console_post", hookname, function(line, msgType, tab)
+    -- "... disconnected" comes again for the player's whisper tab
+    local again = tab ~= 0 and msgType == MSGTYPE.SERVER and line == last
+    last = line
+    if again then return end
     local fromEcho = line == seen and msgType == MSGTYPE.INGAME
     seen = nil
     if fromEcho and utf8.len(line) == ECHO_CUT then return end
@@ -201,7 +205,15 @@ add_hook("console_post", hookname, function(line, msgType)
         return
     end
     echoed = fromEcho and line or nil
-    if not Chatlog.paused then logLine(line) end
+    if Chatlog.paused then return end
+    -- tab 0 is the room, 1 to 7 whispers, each named after the other player. With all taken a whisper comes to the room's
+    if tab > 0 or msgType == MSGTYPE.WHISPER then
+        local other = tab > 0 and tab < 8 and get_chat_tab_name(tab) or ""
+        local sender = line:match("^<([^>]*)>")
+        local sent = sender and other ~= "" and sender ~= other
+        line = (sent and "[whisper to " .. other .. "] " or "[whisper] ") .. line
+    end
+    logLine(line)
 end)
 
 -- a smaller game window would leave this one outside it, where F1 can't help
