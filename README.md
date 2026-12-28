@@ -17,7 +17,8 @@ https://www.youtube.com/watch?v=UHY0o6u15Q8
 <h2>How it works?</h2>
 
 Script uses chatlog.txt that it creates to script folder.
-Every time you load script, it clears the file and starts logging chat messages to it.
+Every time you load script, it clears the file and starts logging chat messages to it, without their color codes.
+Loading it again while it's running keeps the log.
 (if you need too store some session, press Save copy in its window)
 
 (file path is defined on top of file, if you want to change it)

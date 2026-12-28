@@ -7,23 +7,24 @@ local hookname = "chatlog"
 local filePath = "../data/script/chatlog.txt"
 -- filePath = "../data/script/chatlog/chatlog.txt"
 
--- a new /ls replaces the running one
-if CHATLOG then pcall(CHATLOG.quit) end
-remove_hooks(hookname)
-
 local function custom_echo(msg, color)
     if color < 10 then color = "0" .. color end
     echo("^" .. COLORS.BLOSSOM .. "[Chatlog] ^" .. color .. msg)
 end
 
-local file = Files.Open(filePath, FILES_MODE_WRITE)
+-- a new /ls replaces the running one and goes on with its log
+local running = CHATLOG
+local sameLog = running and running.path == filePath
+local file = Files.Open(filePath, sameLog and FILES_MODE_APPEND or FILES_MODE_WRITE)
 if not file.data then -- Files.Open always returns a File; data is nil when the open failed
     custom_echo("failed to open file", COLORS.RED)
-    return
+    return -- a running one stays
 end
 file:close()
+if running then pcall(running.quit) end
+remove_hooks(hookname)
 
-local Chatlog = { lines = 0, paused = false }
+local Chatlog = { path = filePath, lines = sameLog and running.lines or 0, paused = false }
 CHATLOG = Chatlog
 
 -- window: the game's movable one, as in the other joopez scripts. Cross stops logging, F1 shows / hides
@@ -67,10 +68,22 @@ for i, text in ipairs({ "F1 shows/hides window", "script by joopez" }) do
     line:addAdaptedText(true, text, nil, nil, FONTS.SMALL, CENTER, 0.8)
 end
 
-local dir, base = filePath:match("^(.-)([^/]+)%.txt$")
+local dir, logName = filePath:match("^(.-)([^/]*)$")
+local base, ext = logName:match("^(.+)(%.[^.]*)$")
+if not base then base, ext = logName, "" end
+
+local waiting = "" -- lines the file hasn't taken: a program that has it open can keep it from being written
+
+local function writeWaiting()
+    local log = Files.Open(filePath, FILES_MODE_APPEND)
+    if log:writeLine(waiting) then waiting = "" end -- false when the file didn't open
+    log:close()
+end
 
 local function refresh()
-    status:addAdaptedText(true, Chatlog.paused and "Paused" or "Logging to " .. base .. ".txt", nil, nil, FONT, LEFTMID, TEXT)
+    local state = Chatlog.paused and "Paused" or "Logging to " .. logName
+    if waiting ~= "" then state = "Can't write to " .. logName end
+    status:addAdaptedText(true, state, nil, nil, FONT, LEFTMID, TEXT)
     local lines = Chatlog.lines == 1 and " line" or " lines"
     count:addAdaptedText(true, Chatlog.lines .. lines .. " in the log", nil, nil, FONT, LEFTMID, TEXT)
     Chatlog.pauseButton:addAdaptedText(false, Chatlog.paused and "Resume" or "Pause", nil, nil, FONT, CENTERMID, TEXT)
@@ -88,11 +101,11 @@ local function saveCopy()
     content:close()
     local name = base .. os.date("_%Y-%m-%d_%H-%M-%S")
     local n = 1
-    while Files.Exists(dir .. name .. (n > 1 and "_" .. n or "") .. ".txt") do n = n + 1 end -- same second
-    name = name .. (n > 1 and "_" .. n or "") .. ".txt"
+    while Files.Exists(dir .. name .. (n > 1 and "_" .. n or "") .. ext) do n = n + 1 end -- same second
+    name = name .. (n > 1 and "_" .. n or "") .. ext
     local copy = text ~= "" and Files.Open(dir .. name, FILES_MODE_WRITE)
     if not copy or not copy.data then return setMessage("Couldn't save a copy") end
-    copy:writeLine(text)
+    copy:writeLine(text .. waiting)
     copy:close()
     setMessage("Saved " .. name)
 end
@@ -101,7 +114,7 @@ local function clearLog()
     local log = Files.Open(filePath, FILES_MODE_WRITE)
     if not log.data then return setMessage("Couldn't clear the log") end
     log:close()
-    Chatlog.lines = 0
+    Chatlog.lines, waiting = 0, ""
     refresh()
     setMessage("Log cleared")
 end
@@ -148,6 +161,7 @@ end):addAdaptedText(false, "Clear", nil, nil, FONT, CENTERMID, TEXT)
 -- the cross and a new /ls end here
 window.killAction = function()
     remove_hooks(hookname)
+    if waiting ~= "" then writeWaiting() end
     if Chatlog.confirm and not Chatlog.confirm.destroyed then Chatlog.confirm:kill() end
     if CHATLOG == Chatlog then CHATLOG = nil end
     if not Chatlog.silent then custom_echo("chat logging stopped", COLORS.VIOLET) end
@@ -158,14 +172,41 @@ function Chatlog.quit()
     window:kill()
 end
 
-add_hook("console", hookname, function(event)
-    if Chatlog.paused then return end
-    file = Files.Open(filePath, FILES_MODE_APPEND)
-    local timestamp = os.date("%Y-%m-%d %H:%M:%S")
-    file:writeLine("[" .. timestamp .. "] " .. tostring(event))
-    file:close()
+---Without the color codes the chat hides: ^ or ~ and two digits, % and three
+local function plain(line)
+    return (line:gsub("([%^~%%])%d%d(%d?)", function(mark, third)
+        if mark ~= "%" then return third end
+        if third ~= "" then return "" end
+    end))
+end
+
+local function logLine(line)
+    waiting = waiting .. os.date("[%Y-%m-%d %H:%M:%S] ") .. plain(line) .. "\n"
     Chatlog.lines = Chatlog.lines + 1
+    writeWaiting()
     refresh()
+end
+
+-- console_post has the chat's own lines. console alone misses the ones the profanity filter rewrote (on by default)
+-- and gets replies that other scripts hide. An echo comes to console_post twice: cut to 299 characters, then whole
+local ECHO_CUT = 299
+local seen, echoed
+add_hook("console", hookname, function(line) seen, echoed = line, nil end)
+add_hook("console_post", hookname, function(line, msgType)
+    local fromEcho = line == seen and msgType == MSGTYPE.INGAME
+    seen = nil
+    if fromEcho and utf8.len(line) == ECHO_CUT then return end
+    if line == echoed then
+        echoed = nil
+        return
+    end
+    echoed = fromEcho and line or nil
+    if not Chatlog.paused then logLine(line) end
+end)
+
+-- a smaller game window would leave this one outside it, where F1 can't help
+add_hook("resolution_changed", hookname, function()
+    window:moveTo(math.max(0, math.min(window.pos.x, WIN_W - W)), math.max(0, math.min(window.pos.y, WIN_H - H)))
 end)
 
 add_hook("key_up", hookname, function(key)
